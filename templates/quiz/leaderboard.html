@@ -1,0 +1,369 @@
+{% extends 'base.html' %}
+
+{% block title %}Рейтинг - Образовательная викторина{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="text-center mb-5">
+        <h1 class="display-4 mb-3">🏆 Рейтинг игроков</h1>
+        <p class="lead">Соревнуйтесь с другими игроками и станьте лучшим!</p>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="display-4">🏅</h2>
+                    <h5>Лучший игрок</h5>
+                    <p id="top-player">Загрузка...</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="display-4">📊</h2>
+                    <h5>Всего игроков</h5>
+                    <p id="total-players">Загрузка...</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="display-4">🎯</h2>
+                    <h5>Всего викторин</h5>
+                    <p id="total-quizzes">Загрузка...</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="display-4">⭐</h2>
+                    <h5>Ваша позиция</h5>
+                    <p id="user-position">Загрузка...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0"><i class="fas fa-crown"></i> Топ-20 игроков</h4>
+        </div>
+        <div class="card-body">
+            <div id="leaderboard-table">
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Загрузка...</span>
+                    </div>
+                    <p class="mt-2">Загрузка рейтинга...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0"><i class="fas fa-medal"></i> Как подняться в рейтинге?</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Проходите викторины регулярно</li>
+                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Отвечайте быстро для получения бонусов</li>
+                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Выбирайте сложные вопросы</li>
+                        <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Изучайте все темы</li>
+                        <li><i class="fas fa-check text-success me-2"></i> Используйте подсказки разумно</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-star"></i> Система начисления баллов</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><span class="badge bg-primary me-2">10</span> Легкий вопрос</li>
+                        <li class="mb-2"><span class="badge bg-warning me-2">15</span> Средний вопрос</li>
+                        <li class="mb-2"><span class="badge bg-danger me-2">20</span> Сложный вопрос</li>
+                        <li class="mb-2"><span class="badge bg-success me-2">+1-10</span> Бонус за скорость</li>
+                        <li><span class="badge bg-info me-2">x2</span> Бонус за серию правильных ответов</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadLeaderboard();
+    
+    function loadLeaderboard() {
+        $.ajax({
+            url: '/api/leaderboard/',
+            method: 'GET',
+            success: function(data) {
+                if (data.length > 0) {
+                    $('#top-player').html(`<strong>${data[0].username}</strong>`);
+                    $('#total-players').html(`<strong>${data.length}</strong>`);
+                    
+                    let totalQuizzes = 0;
+                    data.forEach(player => {
+                        totalQuizzes += player.total_sessions || 0;
+                    });
+                    $('#total-quizzes').html(`<strong>${totalQuizzes}</strong>`);
+                    
+                    {% if user.is_authenticated %}
+                    let userPosition = null;
+                    data.forEach((player, index) => {
+                        if (player.username === "{{ user.username }}") {
+                            userPosition = index + 1;
+                        }
+                    });
+                    
+                    if (userPosition) {
+                        $('#user-position').html(`<strong>#${userPosition}</strong>`);
+                    } else {
+                        getUserGlobalPosition(data);
+                    }
+                    {% else %}
+                    $('#user-position').html(`<strong>Войдите для просмотра</strong>`);
+                    {% endif %}
+                } else {
+                    $('#top-player').html(`<strong>Нет данных</strong>`);
+                    $('#total-players').html(`<strong>0</strong>`);
+                    $('#total-quizzes').html(`<strong>0</strong>`);
+                    $('#user-position').html(`<strong>Нет данных</strong>`);
+                }
+                
+                if (data.length > 0) {
+                    let tableHtml = `
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th width="60">Место</th>
+                                        <th>Игрок</th>
+                                        <th class="text-center">Баллы</th>
+                                        <th class="text-center">Викторин</th>
+                                        <th class="text-center">Средний балл</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    data.forEach(player => {
+                        let rankIcon = player.rank;
+                        if (player.rank === 1) rankIcon = '🥇';
+                        else if (player.rank === 2) rankIcon = '🥈';
+                        else if (player.rank === 3) rankIcon = '🥉';
+                        
+                        tableHtml += `
+                            <tr ${player.username === "{{ user.username }}" ? 'class="table-primary"' : ''}>
+                                <td class="text-center"><h4 class="mb-0">${rankIcon}</h4></td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                             style="width: 40px; height: 40px; font-size: 1rem;">
+                                            ${player.username.charAt(0).toUpperCase()}
+                                        </div>
+                                        <div>
+                                            <strong>${player.username}</strong>
+                                            ${player.username === "{{ user.username }}" ? '<span class="badge bg-primary ms-2">Вы</span>' : ''}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success" style="font-size: 1.1rem;">${player.total_score || 0}</span>
+                                </td>
+                                <td class="text-center">${player.total_sessions || 0}</td>
+                                <td class="text-center">
+                                    <span class="badge bg-info">${player.average_score ? player.average_score.toFixed(1) : 0}</span>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    
+                    tableHtml += `
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center mt-3">
+                            <small class="text-muted">Рейтинг обновляется в реальном времени</small>
+                        </div>
+                    `;
+                    
+                    $('#leaderboard-table').html(tableHtml);
+                } else {
+                    $('#leaderboard-table').html(`
+                        <div class="text-center py-5">
+                            <i class="fas fa-trophy fa-4x text-muted mb-3"></i>
+                            <p class="lead">Рейтинг пока пуст</p>
+                            <p class="text-muted">Пройдите первую викторину, чтобы появиться здесь!</p>
+                        </div>
+                    `);
+                }
+            },
+            error: function(error) {
+                console.error('Ошибка загрузки рейтинга:', error);
+                $('#leaderboard-table').html(`
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Ошибка загрузки рейтинга. Пожалуйста, попробуйте позже.
+                    </div>
+                `);
+                
+                showMockData();
+            }
+        });
+    }
+    
+    function getUserGlobalPosition(top20Data) {
+        $.ajax({
+            url: '/api/stats/',
+            method: 'GET',
+            success: function(userStats) {
+                if (userStats.stats && userStats.stats.total_score > 0) {
+                    $.ajax({
+                        url: '/api/leaderboard/?all=true',
+                        method: 'GET',
+                        success: function(allPlayers) {
+                            let position = 1;
+                            for (let player of allPlayers) {
+                                if (player.username === "{{ user.username }}") {
+                                    break;
+                                }
+                                position++;
+                            }
+                            $('#user-position').html(`<strong>#${position}</strong>`);
+                        },
+                        error: function() {
+                            $('#user-position').html(`<strong>Не в топ-20</strong>`);
+                        }
+                    });
+                } else {
+                    $('#user-position').html(`<strong>Нет результатов</strong>`);
+                }
+            },
+            error: function() {
+                $('#user-position').html(`<strong>Не в топ-20</strong>`);
+            }
+        });
+    }
+    
+    function showMockData() {
+        const mockData = [
+            {username: "Александр Иванов", total_score: 2450, total_sessions: 42, average_score: 58.3, rank: 1},
+            {username: "Мария Петрова", total_score: 2310, total_sessions: 38, average_score: 60.8, rank: 2},
+            {username: "Иван Сидоров", total_score: 2180, total_sessions: 35, average_score: 62.3, rank: 3},
+            {username: "Елена Ковалева", total_score: 1950, total_sessions: 32, average_score: 60.9, rank: 4},
+            {username: "Дмитрий Смирнов", total_score: 1820, total_sessions: 29, average_score: 62.8, rank: 5},
+            {username: "Ольга Николаева", total_score: 1750, total_sessions: 28, average_score: 62.5, rank: 6},
+            {username: "Сергей Кузнецов", total_score: 1680, total_sessions: 27, average_score: 62.2, rank: 7},
+            {username: "Наталья Морозова", total_score: 1620, total_sessions: 26, average_score: 62.3, rank: 8},
+            {username: "Анна Павлова", total_score: 1580, total_sessions: 25, average_score: 63.2, rank: 9},
+            {username: "Павел Волков", total_score: 1520, total_sessions: 24, average_score: 63.3, rank: 10}
+        ];
+        
+        $('#top-player').html(`<strong>${mockData[0].username}</strong>`);
+        $('#total-players').html(`<strong>${mockData.length}</strong>`);
+        
+        let totalQuizzes = 0;
+        mockData.forEach(player => {
+            totalQuizzes += player.total_sessions;
+        });
+        $('#total-quizzes').html(`<strong>${totalQuizzes}</strong>`);
+        
+        {% if user.is_authenticated %}
+        let userPosition = null;
+        mockData.forEach((player, index) => {
+            if (player.username === "{{ user.username }}") {
+                userPosition = index + 1;
+            }
+        });
+        
+        if (userPosition) {
+            $('#user-position').html(`<strong>#${userPosition}</strong>`);
+        } else {
+            $('#user-position').html(`<strong>Не в топ-10</strong>`);
+        }
+        {% else %}
+        $('#user-position').html(`<strong>Войдите для просмотра</strong>`);
+        {% endif %}
+        
+        let tableHtml = `
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th width="60">Место</th>
+                            <th>Игрок</th>
+                            <th class="text-center">Баллы</th>
+                            <th class="text-center">Викторин</th>
+                            <th class="text-center">Средний балл</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        mockData.forEach(player => {
+            let rankIcon = player.rank;
+            if (player.rank === 1) rankIcon = '🥇';
+            else if (player.rank === 2) rankIcon = '🥈';
+            else if (player.rank === 3) rankIcon = '🥉';
+            
+            tableHtml += `
+                <tr ${player.username === "{{ user.username }}" ? 'class="table-primary"' : ''}>
+                    <td class="text-center"><h4 class="mb-0">${rankIcon}</h4></td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                 style="width: 40px; height: 40px; font-size: 1rem;">
+                                ${player.username.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <strong>${player.username}</strong>
+                                ${player.username === "{{ user.username }}" ? '<span class="badge bg-primary ms-2">Вы</span>' : ''}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-success" style="font-size: 1.1rem;">${player.total_score}</span>
+                    </td>
+                    <td class="text-center">${player.total_sessions}</td>
+                    <td class="text-center">
+                        <span class="badge bg-info">${player.average_score.toFixed(1)}</span>
+                    </td>
+                </tr>
+            `;
+        });
+        
+        tableHtml += `
+                    </tbody>
+                </table>
+            </div>
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                Используются демо-данные. API рейтинга временно недоступно.
+            </div>
+        `;
+        
+        $('#leaderboard-table').html(tableHtml);
+    }
+    
+    setInterval(loadLeaderboard, 30000);
+});
+</script>
+{% endblock %}

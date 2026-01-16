@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+
+{% block title %}Гостевая викторина - Образовательная викторина{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="text-center mb-5">
+        <h1 class="display-4 mb-3">👋 Гостевая викторина</h1>
+        <p class="lead">Вы проходите викторину без сохранения результатов</p>
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i>
+            Для сохранения результатов и получения достижений 
+            <a href="{% url 'register' %}" class="alert-link">зарегистрируйтесь</a> или 
+            <a href="{% url 'login' %}" class="alert-link">войдите</a>.
+        </div>
+    </div>
+
+    <div id="guest-quiz-container">
+    </div>
+
+    <div class="text-center mt-4">
+        <a href="{% url 'home' %}" class="btn btn-custom">
+            <i class="fas fa-arrow-left"></i> Вернуться на главную
+        </a>
+        <a href="{% url 'register' %}" class="btn btn-success ms-2">
+            <i class="fas fa-user-plus"></i> Зарегистрироваться
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+class GuestQuiz {
+    constructor(topicId, topicName) {
+        this.topicId = topicId;
+        this.topicName = topicName;
+        this.questions = [];
+        this.currentQuestionIndex = 0;
+        this.score = 0;
+        this.correctAnswers = 0;
+        
+        this.init();
+    }
+
+    restart() {
+        this.currentQuestionIndex = 0;
+        this.score = 0;
+        this.correctAnswers = 0;
+        this.questions = [];
+        this.init();
+    }
+    
+    async init() {
+        await this.loadQuestions();
+        this.displayQuestion();
+    }
+    
+    async loadQuestions() {
+        const response = await $.ajax({
+            url: `/api/questions/?topic=${this.topicId}&limit=10`,
+            method: 'GET'
+        });
+        
+        this.questions = response;
+        this.shuffleQuestions();
+    }
+    
+    shuffleQuestions() {
+        for (let i = this.questions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.questions[i], this.questions[j]] = [this.questions[j], this.questions[i]];
+        }
+    }
+    
+    displayQuestion() {
+        if (this.currentQuestionIndex >= this.questions.length) {
+            this.showResults();
+            return;
+        }
+        
+        const question = this.questions[this.currentQuestionIndex];
+        const container = $('#guest-quiz-container');
+        
+        container.html(`
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">${this.topicName} - Вопрос ${this.currentQuestionIndex + 1}/${this.questions.length}</h4>
+                </div>
+                <div class="card-body">
+                    <div class="question-card mb-4">
+                        <h3 class="mb-3">${question.text}</h3>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge bg-${this.getDifficultyColor(question.difficulty)}">
+                                ${this.getDifficultyText(question.difficulty)}
+                            </span>
+                            <span class="badge bg-primary">
+                                <i class="fas fa-coins"></i> ${question.points} баллов
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="row" id="guest-answers">
+                        <!-- Ответы будут добавлены динамически -->
+                    </div>
+                    
+                    <div class="text-center mt-4">
+                        <button id="guest-submit-btn" class="btn btn-custom btn-lg" disabled>
+                            <i class="fas fa-paper-plane"></i> Ответить
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `);
+        
+        const answersContainer = $('#guest-answers');
+        question.answers.forEach((answer, index) => {
+            const colSize = question.answers.length <= 2 ? 'col-md-6' : 'col-md-6';
+            answersContainer.append(`
+                <div class="${colSize} mb-3">
+                    <div class="answer-option guest-answer" data-answer-index="${index}" data-is-correct="${answer.is_correct}">
+                        <div class="d-flex align-items-center">
+                            <div class="me-3">
+                                <span class="badge bg-secondary">${String.fromCharCode(65 + index)}</span>
+                            </div>
+                            <div>${answer.text}</div>
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+        
+        this.setupEventListeners();
+    }
+    
+    setupEventListeners() {
+        let selectedAnswer = null;
+        
+        $('.guest-answer').click((e) => {
+            $('.guest-answer').removeClass('selected');
+            $(e.currentTarget).addClass('selected');
+            selectedAnswer = $(e.currentTarget).data('answer-index');
+            $('#guest-submit-btn').prop('disabled', false);
+        });
+        
+        $('#guest-submit-btn').click(() => {
+            if (selectedAnswer === null) return;
+            
+            this.checkAnswer(selectedAnswer);
+        });
+    }
+    
+    checkAnswer(selectedIndex) {
+        const question = this.questions[this.currentQuestionIndex];
+        const isCorrect = question.answers[selectedIndex].is_correct;
+        
+        $('.guest-answer').each(function() {
+            const answerIndex = $(this).data('answer-index');
+            const isAnswerCorrect = $(this).data('is-correct');
+            
+            if (isAnswerCorrect) {
+                $(this).addClass('correct');
+            } else if (answerIndex === selectedIndex) {
+                $(this).addClass('incorrect');
+            }
+        });
+        
+        if (isCorrect) {
+            this.score += question.points;
+            this.correctAnswers++;
+            
+            this.showMessage('Правильно! +' + question.points + ' баллов', 'success');
+        } else {
+            this.showMessage('Неправильно. Правильный ответ выделен зеленым.', 'danger');
+        }
+        
+        $('#guest-submit-btn').prop('disabled', true).text('Загрузка следующего вопроса...');
+        
+        setTimeout(() => {
+            this.currentQuestionIndex++;
+            this.displayQuestion();
+        }, 2000);
+    }
+    
+    showMessage(text, type) {
+        const message = $(`
+            <div class="alert alert-${type} mt-3">
+                ${text}
+                ${this.questions[this.currentQuestionIndex].explanation ? 
+                    `<hr><p><strong>Объяснение:</strong> ${this.questions[this.currentQuestionIndex].explanation}</p>` : ''}
+            </div>
+        `);
+        
+        $('.card-body').append(message);
+    }
+    
+    showResults() {
+        const percentage = Math.round((this.correctAnswers / this.questions.length) * 100);
+        const rating = this.getRating(percentage);
+        
+        $('#guest-quiz-container').html(`
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0"><i class="fas fa-flag-checkered"></i> Викторина завершена!</h4>
+                </div>
+                <div class="card-body text-center">
+                    <div class="display-4 mb-3 text-success">${this.score} баллов</div>
+                    
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <h2>${this.correctAnswers}/${this.questions.length}</h2>
+                                <p class="text-muted">Правильных ответов</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <h2>${percentage}%</h2>
+                                <p class="text-muted">Точность</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <h2>${rating}</h2>
+                                <p class="text-muted">Рейтинг</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        Результаты не сохранены. 
+                        <a href="{% url 'register' %}" class="alert-link">Зарегистрируйтесь</a>, 
+                        чтобы сохранять свои достижения и соревноваться с другими!
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button onclick="window.guestQuiz.restart()" class="btn btn-custom me-2">
+                            <i class="fas fa-redo"></i> Пройти еще раз  
+                        </button>
+                        <a href="{% url 'home' %}" class="btn btn-outline-primary">
+                            <i class="fas fa-home"></i> На главную
+                        </a>
+                    </div>
+                </div>
+            </div>
+        `);
+    }
+    
+    getDifficultyColor(level) {
+        switch(level) {
+            case 1: return 'success';
+            case 2: return 'warning';
+            case 3: return 'danger';
+            default: return 'secondary';
+        }
+    }
+    
+    getDifficultyText(level) {
+        switch(level) {
+            case 1: return 'Легкий';
+            case 2: return 'Средний';
+            case 3: return 'Сложный';
+            default: return 'Неизвестно';
+        }
+    }
+    
+    getRating(percentage) {
+        if (percentage >= 90) return 'Отлично 🏆';
+        if (percentage >= 70) return 'Хорошо 👍';
+        if (percentage >= 50) return 'Удовлетворительно 👌';
+        return 'Попробуйте еще раз 💪';
+    }
+}
+
+$(document).ready(function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const topicId = urlParams.get('topic');
+    
+    if (topicId) {
+        $.ajax({
+            url: `/api/topics/${topicId}/`,
+            method: 'GET',
+            success: function(topic) {
+                window.guestQuiz = new GuestQuiz(topicId, topic.name);
+            },
+            error: function() {
+                $('#guest-quiz-container').html(`
+                    <div class="alert alert-danger">
+                        Ошибка загрузки темы. Пожалуйста, вернитесь на главную страницу и выберите тему снова.
+                    </div>
+                `);
+            }
+        });
+    } else {
+        $('#guest-quiz-container').html(`
+            <div class="alert alert-warning">
+                Тема не выбрана. Пожалуйста, вернитесь на главную страницу и выберите тему.
+            </div>
+        `);
+    }
+});
+</script>
+{% endblock %}

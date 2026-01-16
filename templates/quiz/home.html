@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+
+{% block title %}Главная - Образовательная викторина{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="text-center mb-5">
+        <h1 class="display-4 mb-3">🎮 Образовательная викторина</h1>
+        <p class="lead">Проверьте свои знания в разных областях науки!</p>
+        
+        {% if not user.is_authenticated %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> 
+            <a href="{% url 'login' %}" class="alert-link">Войдите</a> или 
+            <a href="{% url 'register' %}" class="alert-link">зарегистрируйтесь</a>, 
+            чтобы сохранять свои результаты и достижения!
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="row">
+        {% for topic in topics %}
+        <div class="col-md-4 col-lg-3 mb-4">
+            <div class="card topic-card">
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        {% if topic.image %}
+                        <img src="{{ topic.image.url }}" alt="{{ topic.name }}" class="img-fluid rounded" style="height: 100px; object-fit: cover;">
+                        {% else %}
+                        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" 
+                             style="width: 100px; height: 100px; font-size: 2rem;">
+                            {{ topic.name|first }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <h5 class="card-title">{{ topic.name }}</h5>
+                    <p class="card-text text-muted small">{{ topic.description|truncatechars:80 }}</p>
+                    
+                    <div class="mt-3">
+                        <span class="badge bg-info">
+                            <i class="fas fa-question-circle"></i> 
+                            {{ topic.question_count }} вопросов
+                        </span>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <button class="btn btn-custom start-quiz-btn" 
+                                data-topic-id="{{ topic.id }}"
+                                data-topic-name="{{ topic.name }}">
+                            Начать викторину
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                Темы викторины пока не добавлены. Зайдите позже!
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if user.is_authenticated %}
+    <div class="row mt-5">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <i class="fas fa-trophy"></i> Ваши достижения
+                </div>
+                <div class="card-body">
+                    <div id="achievements-container">
+                        <p class="text-muted">Загружаем достижения...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <i class="fas fa-chart-bar"></i> Ваша статистика
+                </div>
+                <div class="card-body">
+                    <div id="stats-container">
+                        <p class="text-muted">Загружаем статистику...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    {% if user.is_authenticated %}
+    loadUserStats();
+    {% endif %}
+    
+    $('.start-quiz-btn').click(function() {
+        const topicId = $(this).data('topic-id');
+        const topicName = $(this).data('topic-name');
+        
+        {% if not user.is_authenticated %}
+        if(confirm('Для сохранения результатов необходимо войти в систему. Начать викторину без сохранения?')) {
+            startQuizSession(topicId, false);
+        } else {
+            window.location.href = "{% url 'login' %}?next=" + window.location.pathname;
+        }
+        {% else %}
+        startQuizSession(topicId, true);
+        {% endif %}
+    });
+    
+    function startQuizSession(topicId, saveSession) {
+        if(saveSession) {
+            $.ajax({
+                url: '/api/sessions/',
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+                data: JSON.stringify({topic_id: topicId}),
+                success: function(response) {
+                    window.location.href = `/quiz/${response.id}/`;
+                },
+                error: function(error) {
+                    alert('Ошибка при создании сессии викторины');
+                    console.error(error);
+                }
+            });
+        } else {
+            window.location.href = `/quiz/guest/?topic=${topicId}`;
+        }
+    }
+    
+    function loadUserStats() {
+        $.ajax({
+            url: '/api/stats/',
+            method: 'GET',
+            success: function(response) {
+                let statsHtml = `
+                    <p><strong>Всего викторин:</strong> ${response.stats.total_sessions}</p>
+                    <p><strong>Общий счет:</strong> ${response.stats.total_score} баллов</p>
+                    <hr>
+                    <p class="mb-1"><strong>По темам:</strong></p>
+                `;
+                
+                if(response.stats.topics_stats.length > 0) {
+                    response.stats.topics_stats.forEach(function(topic) {
+                        statsHtml += `
+                            <p class="mb-1">
+                                ${topic.topic}: ${topic.sessions_count} игр, 
+                                средний счет: ${topic.average_score.toFixed(1)}
+                            </p>
+                        `;
+                    });
+                } else {
+                    statsHtml += '<p class="text-muted">Пока нет статистики по темам</p>';
+                }
+                
+                $('#stats-container').html(statsHtml);
+                
+                if(response.achievements.length > 0) {
+                    let achievementsHtml = '<div class="row">';
+                    response.achievements.forEach(function(achievement) {
+                        achievementsHtml += `
+                            <div class="col-6 mb-2">
+                                <div class="achievement-card">
+                                    <i class="fas fa-trophy fa-2x mb-2"></i>
+                                    <h6>${achievement.name}</h6>
+                                    <small>${achievement.description}</small>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    achievementsHtml += '</div>';
+                    $('#achievements-container').html(achievementsHtml);
+                } else {
+                    $('#achievements-container').html('<p class="text-muted">У вас пока нет достижений</p>');
+                }
+            },
+            error: function(error) {
+                console.error('Ошибка загрузки статистики:', error);
+            }
+        });
+    }
+    
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+});
+</script>
+{% endblock %}

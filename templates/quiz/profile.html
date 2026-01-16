@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+
+{% block title %}Профиль - Образовательная викторина{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="text-center mb-5">
+        <h1 class="display-4 mb-3">👤 Ваш профиль</h1>
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" 
+                                 style="width: 100px; height: 100px; font-size: 2.5rem;">
+                                {{ user.username|first|upper }}
+                            </div>
+                        </div>
+                        <h3>{{ user.username }}</h3>
+                        {% if user.first_name or user.last_name %}
+                        <p class="lead">{{ user.first_name }} {{ user.last_name }}</p>
+                        {% endif %}
+                        <p class="text-muted">{{ user.email }}</p>
+                        <p class="text-muted">Зарегистрирован: {{ user.date_joined|date:"d.m.Y" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4" id="stats-container">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-chart-bar"></i> Ваша статистика</h4>
+                </div>
+                <div class="card-body">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Загрузка...</span>
+                        </div>
+                        <p class="mt-2">Загрузка статистики...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4" id="achievements-container">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-warning text-white">
+                    <h4 class="mb-0"><i class="fas fa-trophy"></i> Ваши достижения</h4>
+                </div>
+                <div class="card-body">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Загрузка...</span>
+                        </div>
+                        <p class="mt-2">Загрузка достижений...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0"><i class="fas fa-history"></i> Последние викторины</h4>
+                </div>
+                <div class="card-body">
+                    <div id="recent-sessions">
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Загрузка...</span>
+                            </div>
+                            <p class="mt-2">Загрузка истории...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadUserProfile();
+    
+    function loadUserProfile() {
+        $.ajax({
+            url: '/api/stats/',
+            method: 'GET',
+            success: function(response) {
+                let statsHtml = `
+                    <div class="row text-center">
+                        <div class="col-md-4 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h2 class="display-4 text-primary">${response.stats.total_sessions}</h2>
+                                <p class="lead">Всего викторин</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h2 class="display-4 text-success">${response.stats.total_score}</h2>
+                                <p class="lead">Всего баллов</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h2 class="display-4 text-warning">
+                                    ${response.stats.topics_stats.length > 0 ? response.stats.topics_stats.length : 0}
+                                </h2>
+                                <p class="lead">Изучено тем</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                if (response.stats.topics_stats.length > 0) {
+                    statsHtml += `
+                        <h5 class="mt-4">Статистика по темам:</h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Тема</th>
+                                        <th class="text-center">Викторин</th>
+                                        <th class="text-center">Всего баллов</th>
+                                        <th class="text-center">Средний балл</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    response.stats.topics_stats.forEach(function(topic) {
+                        statsHtml += `
+                            <tr>
+                                <td>${topic.topic}</td>
+                                <td class="text-center">${topic.sessions_count}</td>
+                                <td class="text-center">${topic.total_score}</td>
+                                <td class="text-center">${topic.average_score.toFixed(1)}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    statsHtml += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+                
+                $('#stats-container .card-body').html(statsHtml);
+                
+                if (response.achievements.length > 0) {
+                    let achievementsHtml = '<div class="row">';
+                    response.achievements.forEach(function(achievement) {
+                        achievementsHtml += `
+                            <div class="col-md-4 mb-3">
+                                <div class="achievement-card">
+                                    <i class="fas fa-${achievement.icon || 'trophy'} fa-3x mb-2"></i>
+                                    <h5>${achievement.name}</h5>
+                                    <p class="small mb-1">${achievement.description}</p>
+                                    <small class="text-light">
+                                        Получено: ${new Date(achievement.earned_at).toLocaleDateString('ru-RU')}
+                                    </small>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    achievementsHtml += '</div>';
+                    $('#achievements-container .card-body').html(achievementsHtml);
+                } else {
+                    $('#achievements-container .card-body').html(`
+                        <div class="text-center py-4">
+                            <i class="fas fa-trophy fa-4x text-muted mb-3"></i>
+                            <p class="lead">У вас пока нет достижений</p>
+                            <p class="text-muted">Пройдите викторины, чтобы получить достижения!</p>
+                        </div>
+                    `);
+                }
+            },
+            error: function(error) {
+                console.error('Ошибка загрузки статистики:', error);
+                $('#stats-container .card-body').html(`
+                    <div class="alert alert-danger">
+                        Ошибка загрузки статистики. Пожалуйста, попробуйте позже.
+                    </div>
+                `);
+            }
+        });
+        
+        $.ajax({
+            url: '/api/sessions/',
+            method: 'GET',
+            success: function(sessions) {
+                if (sessions.length > 0) {
+                    let sessionsHtml = `
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Тема</th>
+                                        <th class="text-center">Дата</th>
+                                        <th class="text-center">Баллы</th>
+                                        <th class="text-center">Статус</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    sessions.slice(0, 10).forEach(function(session) {
+                        const date = new Date(session.start_time);
+                        sessionsHtml += `
+                            <tr>
+                                <td>${session.topic_name}</td>
+                                <td class="text-center">${date.toLocaleDateString('ru-RU')}</td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary">${session.score} баллов</span>
+                                </td>
+                                <td class="text-center">
+                                    ${session.completed ? 
+                                        '<span class="badge bg-success">Завершена</span>' : 
+                                        '<span class="badge bg-warning">В процессе</span>'}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    
+                    sessionsHtml += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                    
+                    $('#recent-sessions').html(sessionsHtml);
+                } else {
+                    $('#recent-sessions').html(`
+                        <div class="text-center py-4">
+                            <i class="fas fa-history fa-4x text-muted mb-3"></i>
+                            <p class="lead">У вас пока нет завершенных викторин</p>
+                            <a href="{% url 'home' %}" class="btn btn-custom">
+                                <i class="fas fa-play"></i> Начать викторину
+                            </a>
+                        </div>
+                    `);
+                }
+            },
+            error: function(error) {
+                console.error('Ошибка загрузки истории:', error);
+                $('#recent-sessions').html(`
+                    <div class="alert alert-danger">
+                        Ошибка загрузки истории викторин.
+                    </div>
+                `);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

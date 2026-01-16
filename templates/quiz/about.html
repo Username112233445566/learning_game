@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block title %}О проекте - Образовательная викторина{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="text-center mb-5">
+        <h1 class="display-4 mb-3">📚 Образовательная викторина</h1>
+        <p class="lead">Интерактивное приложение для обучения в игровой форме</p>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <h4><i class="fas fa-graduation-cap"></i> Цель проекта</h4>
+                </div>
+                <div class="card-body">
+                    <p>Создать интерактивную образовательную платформу, которая помогает школьникам изучать различные предметы в увлекательной игровой форме.</p>
+                    <ul>
+                        <li>Повышение мотивации к обучению</li>
+                        <li>Интерактивное закрепление знаний</li>
+                        <li>Развитие соревновательного духа</li>
+                        <li>Адаптация под разные уровни знаний</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-success text-white">
+                    <h4><i class="fas fa-gamepad"></i> Особенности</h4>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li><strong>Разные темы:</strong> Математика, история, география и другие</li>
+                        <li><strong>Уровни сложности:</strong> От простого к сложному</li>
+                        <li><strong>Таймер:</strong> Ограничение времени на ответы</li>
+                        <li><strong>Система баллов:</strong> Начисление очков за правильные ответы</li>
+                        <li><strong>Достижения:</strong> Система наград и достижений</li>
+                        <li><strong>Рейтинг:</strong> Сравнение результатов с другими игроками</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h4><i class="fas fa-cogs"></i> Технологии</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3 mb-3">
+                            <div class="p-3 border rounded">
+                                <i class="fab fa-python fa-3x text-primary mb-2"></i>
+                                <h5>Django</h5>
+                                <p class="small mb-0">Backend фреймворк</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="p-3 border rounded">
+                                <i class="fab fa-js-square fa-3x text-warning mb-2"></i>
+                                <h5>JavaScript</h5>
+                                <p class="small mb-0">Интерактивность</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="p-3 border rounded">
+                                <i class="fab fa-bootstrap fa-3x text-purple mb-2"></i>
+                                <h5>Bootstrap 5</h5>
+                                <p class="small mb-0">Адаптивный дизайн</p>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="p-3 border rounded">
+                                <i class="fas fa-database fa-3x text-success mb-2"></i>
+                                <h5>SQLite</h5>
+                                <p class="small mb-0">База данных</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Для школьников</h5>
+                </div>
+                <div class="card-body">
+                    <p>Учись играя! Повышай свои знания в различных предметах, соревнуйся с друзьями и получай достижения.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Для учителей</h5>
+                </div>
+                <div class="card-body">
+                    <p>Используйте викторину как дополнительный инструмент для проверки знаний и мотивации учеников.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Для родителей</h5>
+                </div>
+                <div class="card-body">
+                    <p>Контролируйте прогресс обучения ваших детей в увлекательной и безопасной среде.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
